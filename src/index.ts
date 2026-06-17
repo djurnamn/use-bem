@@ -1,8 +1,15 @@
-import { useMemo } from 'react';
+/**
+ * The modifier argument: a single modifier name, an array of names, or a
+ * record whose keys are applied when their value is truthy. The record value
+ * type is `unknown` because only truthiness is read — an optional boolean
+ * prop (`boolean | undefined`) or any other condition expression applies
+ * directly, no `Boolean(...)` wrapping needed.
+ */
+export type BemModifier = string | string[] | Record<string, unknown>;
 
 export type BemFunction = (
   element?: string,
-  modifier?: string | string[] | Record<string, boolean>
+  modifier?: BemModifier
 ) => string;
 
 export interface BemConfig {
@@ -10,87 +17,88 @@ export interface BemConfig {
   modifierSeparator?: string;
 }
 
-const defaultConfig: Required<BemConfig> = {
-  elementSeparator: '__',
-  modifierSeparator: '--'
-};
-
-const isClient = typeof window !== 'undefined';
+export const defaultElementSeparator = '__';
+export const defaultModifierSeparator = '--';
 
 const validate = (
   value: string | undefined,
-  type: "block" | "element" | "modifier"
-) => {
-  if (value && /\s/.test(value)) {
+  type: 'block' | 'element' | 'modifier'
+): void => {
+  if (!value) {
+    return;
+  }
+
+  if (/\s/.test(value)) {
     throw new Error(
       `BEM ${type} name "${value}" should not contain spaces.${
-        type === "modifier"
-          ? " To add multiple modifiers, pass an array of strings instead."
-          : ""
+        type === 'modifier'
+          ? ' To add multiple modifiers, pass an array of strings instead.'
+          : ''
       }`
     );
   }
 
-  const isValid = (name: string) => /^[a-zA-Z0-9_-]+$/.test(name);
-
-  if (value && !isValid(value)) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(value)) {
     throw new Error(
       `BEM ${type} name "${value}" contains invalid characters. Only letters, digits, hyphens, and underscores are allowed.`
     );
   }
 };
 
-export const createBemHook = (config?: BemConfig) => {
-  const { elementSeparator, modifierSeparator } = { ...defaultConfig, ...config };
+const resolveModifiers = (modifier: BemModifier): string[] => {
+  if (typeof modifier === 'string') {
+    validate(modifier, 'modifier');
+    return [modifier];
+  }
 
-  const createBemFunction = (block: string): BemFunction => {
-    validate(block, "block");
+  if (Array.isArray(modifier)) {
+    modifier.forEach((modifierName) => validate(modifierName, 'modifier'));
+    return modifier;
+  }
 
-    return (element?: string, modifier?: string | string[] | Record<string, boolean>): string => {
-      validate(element, "element");
-
-      const elementClass = element ? `${block}${elementSeparator}${element}` : block;
-      
-      if (!modifier) {
-        return elementClass;
-      }
-
-      let modifiers: string[] = [];
-
-      if (typeof modifier === 'string') {
-        validate(modifier, "modifier");
-        modifiers = [modifier];
-      } else if (Array.isArray(modifier)) {
-        modifier.forEach(modifierItem => validate(modifierItem, "modifier"));
-        modifiers = modifier;
-      } else {
-        (Object.entries(modifier) as [string, boolean][]).forEach(([modifierKey, value]) => {
-          if (value) {
-            validate(modifierKey, "modifier");
-            modifiers.push(modifierKey);
-          }
-        });
-      }
-
-      const modifierClasses = modifiers
-        .map(modifierItem => `${elementClass}${modifierSeparator}${modifierItem}`)
-        .join(" ");
-
-      return modifierClasses ? `${elementClass} ${modifierClasses}` : elementClass;
-    };
-  };
-
-  const useBem = (block: string): BemFunction => {
-    const bemFunction = createBemFunction(block);
-    
-    if (isClient) {
-      return useMemo(() => bemFunction, [block]);
-    }
-    
-    return bemFunction;
-  };
-
-  return useBem;
+  return Object.entries(modifier)
+    .filter(([, enabled]) => enabled)
+    .map(([modifierName]) => {
+      validate(modifierName, 'modifier');
+      return modifierName;
+    });
 };
 
-export default createBemHook();
+/**
+ * Creates a BEM class name generator for the given block.
+ *
+ * Framework-agnostic: contains no framework code and can be used anywhere.
+ */
+export const createBem = (block: string, config?: BemConfig): BemFunction => {
+  validate(block, 'block');
+
+  const elementSeparator =
+    config?.elementSeparator ?? defaultElementSeparator;
+  const modifierSeparator =
+    config?.modifierSeparator ?? defaultModifierSeparator;
+
+  return (element?: string, modifier?: BemModifier): string => {
+    validate(element, 'element');
+
+    const baseClass = element
+      ? `${block}${elementSeparator}${element}`
+      : block;
+
+    if (!modifier) {
+      return baseClass;
+    }
+
+    const modifierClasses = resolveModifiers(modifier)
+      .map((modifierName) => `${baseClass}${modifierSeparator}${modifierName}`)
+      .join(' ');
+
+    return modifierClasses ? `${baseClass} ${modifierClasses}` : baseClass;
+  };
+};
+
+/**
+ * Creates a `createBem` variant with app-wide separator configuration baked in.
+ */
+export const createBemFactory = (config?: BemConfig) => {
+  return (block: string): BemFunction => createBem(block, config);
+};

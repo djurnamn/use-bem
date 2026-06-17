@@ -1,332 +1,213 @@
 # use-bem
 
-A flexible React hook for generating BEM class names with TypeScript support.
+Framework-agnostic BEM class name generation, with an optional React hook.
 
-## Features
-
-- 🎯 TypeScript support
-- 🔄 Server-side rendering compatible (Next.js)
-- 🎨 Customizable separators
-- ✨ Multiple modifier styles (string, array, or object)
-- 🚀 Automatic client-side memoization
+The core is one small pure function with no dependencies. You give it a block and it builds the `block__element--modifier` strings for you, so you're not hand-writing the same class names or wiring up conditional logic for every modifier. It runs the same in React, Vue, Svelte, or plain JavaScript, and the output is identical everywhere.
 
 ## Installation
 
 ```bash
 npm install use-bem
 # or
+pnpm add use-bem
+# or
 yarn add use-bem
 ```
 
-## Basic Usage
+React is an optional peer dependency. It's only needed if you import `use-bem/react`.
+
+## Core usage
+
+```ts
+import { createBem } from 'use-bem';
+
+const bem = createBem('badge');
+
+bem();                                  // -> "badge"
+bem('label');                           // -> "badge__label"
+bem('label', 'large');                  // -> "badge__label badge__label--large"
+bem('label', ['large', 'primary']);     // -> "badge__label badge__label--large badge__label--primary"
+bem(undefined, { solid: true, soft: false }); // -> "badge badge--solid"
+```
+
+Modifier output always includes the base class, so the result drops straight into a `class` attribute as-is.
+
+## Framework examples
+
+### React
 
 ```tsx
-import useBem from 'use-bem';
+import { useBem } from 'use-bem/react';
 
-const Component = () => {
-  const bem = useBem('button');
-  
+const Badge = ({ solid }: { solid?: boolean }) => {
+  const bem = useBem('badge');
+
   return (
-    <button 
-      className={bem('icon', 'large')} // -> "button__icon button__icon--large"
-    >
-      Click me
-    </button>
+    <span className={bem(undefined, { solid })}>
+      <span className={bem('label')}>New</span>
+    </span>
   );
 };
 ```
 
-## Advanced Usage
+`useBem` is `createBem` wrapped in `useMemo`, so the generated function is stable across re-renders. It calls `useMemo` unconditionally and is SSR-safe (Next.js, Remix, and so on).
 
-### Multiple Modifiers
+### Vue
 
-```tsx
-const bem = useBem('card');
+```vue
+<script setup lang="ts">
+import { createBem } from 'use-bem';
 
-// Array of modifiers
-bem('title', ['primary', 'large']) // -> "card__title card__title--primary card__title--large"
+defineProps<{ solid?: boolean }>();
 
-// Object syntax for boolean modifiers
-bem('content', {
-  visible: true,
-  hidden: false,
-  large: true
-}) // -> "card__content card__content--visible card__content--large"
+const bem = createBem('badge');
+</script>
+
+<template>
+  <span :class="bem(undefined, { solid })">
+    <span :class="bem('label')">New</span>
+  </span>
+</template>
 ```
 
-### Custom Configuration
+### Svelte
 
-You can create a custom instance with your own separator configuration:
+```svelte
+<script lang="ts">
+  import { createBem } from 'use-bem';
 
-```tsx
-// utils/bem.ts
-import { createBemHook } from 'use-bem';
+  export let solid = false;
 
-export default createBemHook({
-  elementSeparator: '-', // Instead of default '__'
-  modifierSeparator: '_' // Instead of default '--'
+  const bem = createBem('badge');
+</script>
+
+<span class={bem(undefined, { solid })}>
+  <span class={bem('label')}>New</span>
+</span>
+```
+
+Outside React there's no wrapper to reach for. `createBem` runs once in component setup and the returned function is just string concatenation.
+
+## Custom separators
+
+Pass a config object as the second argument:
+
+```ts
+const bem = createBem('block', {
+  elementSeparator: '-',  // default: '__'
+  modifierSeparator: '_', // default: '--'
 });
 
-// Component.tsx
-import useBem from './utils/bem';
-
-const Component = () => {
-  const bem = useBem('block');
-  bem('element', 'modifier') // -> "block-element block-element_modifier"
-};
+bem('element', 'modifier'); // -> "block-element block-element_modifier"
 ```
 
-### Type Safety
+For app-wide separators, create a preconfigured factory once and import it everywhere:
 
-The hook exports types for use in component props:
+```ts
+// utilities/bem.ts
+import { createBemFactory } from 'use-bem';
 
-```tsx
-import { BemFunction } from 'use-bem';
+export const createBem = createBemFactory({
+  elementSeparator: '-',
+  modifierSeparator: '_',
+});
 
-interface Props {
-  bemClassName: BemFunction;
-  // other props...
-}
+// Component file
+import { createBem } from './utilities/bem';
 
-const SubComponent = ({ bemClassName }: Props) => {
-  return <div className={bemClassName('element', 'modifier')}>...</div>;
-};
+const bem = createBem('block');
 ```
 
-## Notes
+The React hook takes the same config: `useBem('block', { elementSeparator: '-' })`.
 
-- The hook automatically detects if it's running on the client side and applies memoization only when appropriate
-- Invalid characters in block, element, or modifier names will throw errors
-- Spaces in names are not allowed (use arrays or objects for multiple modifiers)
+## Validation
 
-## Example
+Block, element, and modifier names may only contain letters, digits, hyphens, and underscores. Invalid names throw:
 
-### Usage
-
-```tsx
-import useBem from "use-bem";
-
-const Component = () => {
-  const bem = useBem("block");
-
-  return (
-    <div className={bem()}>
-      <div className={bem("element")}>Element</div>
-      <div className={bem("element", "modifier")}>Element with Modifier</div>
-    </div>
-  );
-};
+```ts
+createBem('my block');         // Error: should not contain spaces
+bem('label', 'large primary'); // Error: pass an array of strings instead
 ```
 
-### Result
-
-```html
-<div class="block">
-  <div class="block__element">Element</div>
-  <div class="block__element block__element--modifier">
-    Element with Modifier
-  </div>
-</div>
-```
-
-## In-Depth Example: Tabs Component
-
-### Implementation
-
-```tsx
-import React, { useState } from "react";
-import useBem from "use-bem";
-
-interface Tab {
-  id: string;
-  label: string;
-  content: React.ReactNode;
-}
-
-interface TabsProps {
-  tabs: Tab[];
-  initialActiveTab?: string;
-  vertical?: boolean;
-}
-
-const Tabs: React.FC<TabsProps> = ({ tabs, initialActiveTab, vertical }) => {
-  const [activeTab, setActiveTab] = useState(initialActiveTab || tabs[0].id);
-  const bem = useBem("tabs");
-
-  return (
-    <div className={bem(undefined, vertical ? "vertical" : undefined)}>
-      <div className={bem("header")}>
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            className={bem("tab", activeTab === tab.id ? "active" : undefined)}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-      <div className={bem("content")}>
-        {tabs.map((tab) => (
-          <div
-            key={tab.id}
-            className={bem("panel", activeTab === tab.id ? "active" : "hidden")}
-          >
-            {tab.content}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-export default Tabs;
-```
-
-### Usage
-
-```tsx
-import React from "react";
-import Tabs from "./Tabs";
-
-const App: React.FC = () => {
-  const tabs = [
-    { id: "tab1", label: "Tab 1", content: <div>Content 1</div> },
-    { id: "tab2", label: "Tab 2", content: <div>Content 2</div> },
-    { id: "tab3", label: "Tab 3", content: <div>Content 3</div> },
-  ];
-
-  return (
-    <div>
-      <h1>Horizontal Tabs</h1>
-      <Tabs tabs={tabs} />
-
-      <h1>Vertical Tabs</h1>
-      <Tabs tabs={tabs} vertical />
-    </div>
-  );
-};
-
-export default App;
-```
-
-### Result (Horizontal Tabs)
-
-```html
-<div class="tabs">
-  <div class="tabs__header">
-    <button class="tabs__tab tabs__tab--active">Tab 1</button>
-    <button class="tabs__tab">Tab 2</button>
-    <button class="tabs__tab">Tab 3</button>
-  </div>
-  <div class="tabs__content">
-    <div class="tabs__panel tabs__panel--active">Content 1</div>
-    <div class="tabs__panel tabs__panel--hidden">Content 2</div>
-    <div class="tabs__panel tabs__panel--hidden">Content 3</div>
-  </div>
-</div>
-```
-
-### Result (Vertical Tabs)
-
-```html
-<div class="tabs tabs--vertical">
-  <div class="tabs__header">
-    <button class="tabs__tab tabs__tab--active">Tab 1</button>
-    <button class="tabs__tab">Tab 2</button>
-    <button class="tabs__tab">Tab 3</button>
-  </div>
-  <div class="tabs__content">
-    <div class="tabs__panel tabs__panel--active">Content 1</div>
-    <div class="tabs__panel tabs__panel--hidden">Content 2</div>
-    <div class="tabs__panel tabs__panel--hidden">Content 3</div>
-  </div>
-</div>
-```
+Disabled keys in a boolean record (`{ foo: false }`) aren't validated, since they never reach the output.
 
 ## API
 
-### useBem
+### `createBem`
 
-```typescript
-useBem(block: string): BemFunction
+```ts
+createBem(block: string, config?: BemConfig): BemFunction
 ```
 
-**Parameters**
+Creates a class name generator for a BEM block. Validates the block name immediately.
 
-- `block` (`string`): The BEM block name.
+### `BemFunction`
 
-**Returns**
-
-- `BemFunction`: A function to generate BEM class names.
-
-### BemFunction
-
-```typescript
+```ts
 type BemFunction = (
   element?: string,
-  modifier?: string | string[] | Record<string, boolean>
+  modifier?: string | string[] | Record<string, unknown>
 ) => string;
 ```
 
-**Parameters**
+- Call with no arguments for the block class.
+- `element` is the BEM element name; `undefined` targets the block itself.
+- `modifier` is a single name, an array of names, or a record whose keys are applied when their value is truthy. The record value type is `unknown` because only truthiness is read, so an optional boolean (`boolean | undefined`) or any condition expression works directly, with no `Boolean(...)` wrapping.
 
-- `element` (`string`): The BEM element name.
-- `modifier`: One of the following:
-  - `string`: A single modifier name
-  - `string[]`: Multiple modifier names
-  - `Record<string, boolean>`: Object with modifier names as keys and boolean flags as values
+### `BemConfig`
 
-**Returns**
-
-- `className` (`string`): The formatted BEM class name.
-
-### createBemHook
-
-```typescript
+```ts
 interface BemConfig {
-  elementSeparator?: string; // Default: '__'
-  modifierSeparator?: string; // Default: '--'
+  elementSeparator?: string;  // default: '__'
+  modifierSeparator?: string; // default: '--'
 }
-
-createBemHook(config?: BemConfig): (block: string) => BemFunction
 ```
 
-**Parameters**
+### `createBemFactory`
 
-- `config` (`BemConfig`): Optional configuration object to customize separators
+```ts
+createBemFactory(config?: BemConfig): (block: string) => BemFunction
+```
 
-**Returns**
+Returns a `createBem` variant with the given separators baked in.
 
-- A custom `useBem` hook with the specified configuration
+### `useBem` (from `use-bem/react`)
 
-## Examples
+```ts
+useBem(block: string, config?: BemConfig): BemFunction
+```
 
-### Basic Usage
+Memoized React hook over `createBem`. Requires React 16.8 or newer.
 
-```tsx
-const bem = useBem('button');
+## Migrating from 1.x to 2.0
 
-// Block
-bem() // -> "button"
+2.0 makes the core framework-agnostic. The pure `createBem` function is now the main entry, and the React hook moved to a subpath.
 
-// Element
-bem('icon') // -> "button__icon"
+| 1.x | 2.0 |
+| --- | --- |
+| `import useBem from 'use-bem'` | `import { useBem } from 'use-bem/react'` |
+| `import { createBemHook } from 'use-bem'`; `createBemHook(config)` returns a hook | `import { createBemFactory } from 'use-bem'`; returns a `createBem` variant, or pass config directly: `createBem(block, config)` / `useBem(block, config)` |
+| `useBem(block)` | unchanged (after updating the import) |
 
-// Element with modifier
-bem('icon', 'large') // -> "button__icon button__icon--large"
+Generated class names are identical between 1.x and 2.0, so no CSS changes are needed.
 
-// Element with multiple modifiers (array)
-bem('icon', ['large', 'primary']) // -> "button__icon button__icon--large button__icon--primary"
+```diff
+- import useBem from 'use-bem';
++ import { useBem } from 'use-bem/react';
+```
 
-// Element with conditional modifiers (object)
-bem('icon', {
-  large: true,
-  primary: false,
-  disabled: true
-}) // -> "button__icon button__icon--large button__icon--disabled"
+If you used `createBemHook` for custom separators:
+
+```diff
+- import { createBemHook } from 'use-bem';
+- const useBem = createBemHook({ elementSeparator: '-' });
+  // in the component:
+- const bem = useBem('block');
++ import { useBem } from 'use-bem/react';
+  // in the component:
++ const bem = useBem('block', { elementSeparator: '-' });
 ```
 
 ## License
 
-MIT
+MIT © Björn Djurnamn
