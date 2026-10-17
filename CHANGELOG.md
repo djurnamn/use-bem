@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+## [2.1.0] - 2026-10-17
+
+### Added
+- `BemConfiguration` type, the new name for the separator options accepted by `createBem`, `createBemFactory` and `useBem`. It is exported from both `use-bem` and `use-bem/react`.
+
+### Deprecated
+- `BemConfig` is now a deprecated alias of `BemConfiguration`. It keeps working and will be removed in the next major version; switch to `BemConfiguration` when convenient.
+
 ## [2.0.0] - 2026-06-12
 
 ### Breaking
@@ -9,16 +19,16 @@
 - React is now an optional peer dependency, only required by `use-bem/react`.
 
 ### Added
-- `createBem(block, config?)` — pure, framework-agnostic class name generator; works in React, Vue, Svelte, and plain JavaScript.
-- `createBemFactory(config?)` — preconfigured `createBem` variant for app-wide separator settings.
+- `createBem(block, config?)` - pure, framework-agnostic class name generator; works in React, Vue, Svelte, and plain JavaScript.
+- `createBemFactory(config?)` - preconfigured `createBem` variant for app-wide separator settings.
 - `useBem(block, config?)` hook at `use-bem/react`, now accepting per-call separator config.
-- `BemModifier` exported type. Its record form is `Record<string, unknown>` — keys are applied by truthiness, so an optional boolean (`boolean | undefined`) or any condition expression works directly without `Boolean(...)` wrapping.
+- `BemModifier` exported type. Its record form is `Record<string, unknown>` - keys are applied by truthiness, so an optional boolean (`boolean | undefined`) or any condition expression works directly without `Boolean(...)` wrapping.
 - Dual ESM/CommonJS build with a per-entry `exports` map and per-entry type declarations.
 - Unit tests covering all modifier forms, custom separators, validation errors, and the React hook.
 
 ### Changed
 - `useBem` now calls `useMemo` unconditionally (it is SSR-safe), removing the conditional hook call and the client-side environment detection.
-- Generated class names are unchanged from 1.x — no CSS migration needed.
+- Generated class names are unchanged from 1.x - no CSS migration needed.
 
 ## [1.1.1] - 2025-03-09
 

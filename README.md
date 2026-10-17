@@ -90,7 +90,7 @@ Outside React there's no wrapper to reach for. `createBem` runs once in componen
 
 ## Custom separators
 
-Pass a config object as the second argument:
+Pass a configuration object as the second argument:
 
 ```ts
 const bem = createBem('block', {
@@ -118,7 +118,7 @@ import { createBem } from './utilities/bem';
 const bem = createBem('block');
 ```
 
-The React hook takes the same config: `useBem('block', { elementSeparator: '-' })`.
+The React hook takes the same configuration: `useBem('block', { elementSeparator: '-' })`.
 
 ## Validation
 
@@ -136,7 +136,7 @@ Disabled keys in a boolean record (`{ foo: false }`) aren't validated, since the
 ### `createBem`
 
 ```ts
-createBem(block: string, config?: BemConfig): BemFunction
+createBem(block: string, configuration?: BemConfiguration): BemFunction
 ```
 
 Creates a class name generator for a BEM block. Validates the block name immediately.
@@ -154,19 +154,21 @@ type BemFunction = (
 - `element` is the BEM element name; `undefined` targets the block itself.
 - `modifier` is a single name, an array of names, or a record whose keys are applied when their value is truthy. The record value type is `unknown` because only truthiness is read, so an optional boolean (`boolean | undefined`) or any condition expression works directly, with no `Boolean(...)` wrapping.
 
-### `BemConfig`
+### `BemConfiguration`
 
 ```ts
-interface BemConfig {
+interface BemConfiguration {
   elementSeparator?: string;  // default: '__'
   modifierSeparator?: string; // default: '--'
 }
 ```
 
+`BemConfig` is the older name for the same type. It still works but is deprecated, and will be removed in the next major version.
+
 ### `createBemFactory`
 
 ```ts
-createBemFactory(config?: BemConfig): (block: string) => BemFunction
+createBemFactory(configuration?: BemConfiguration): (block: string) => BemFunction
 ```
 
 Returns a `createBem` variant with the given separators baked in.
@@ -174,7 +176,7 @@ Returns a `createBem` variant with the given separators baked in.
 ### `useBem` (from `use-bem/react`)
 
 ```ts
-useBem(block: string, config?: BemConfig): BemFunction
+useBem(block: string, configuration?: BemConfiguration): BemFunction
 ```
 
 Memoized React hook over `createBem`. Requires React 16.8 or newer.
@@ -186,7 +188,7 @@ Memoized React hook over `createBem`. Requires React 16.8 or newer.
 | 1.x | 2.0 |
 | --- | --- |
 | `import useBem from 'use-bem'` | `import { useBem } from 'use-bem/react'` |
-| `import { createBemHook } from 'use-bem'`; `createBemHook(config)` returns a hook | `import { createBemFactory } from 'use-bem'`; returns a `createBem` variant, or pass config directly: `createBem(block, config)` / `useBem(block, config)` |
+| `import { createBemHook } from 'use-bem'`; `createBemHook(config)` returns a hook | `import { createBemFactory } from 'use-bem'`; returns a `createBem` variant, or pass the configuration directly: `createBem(block, configuration)` / `useBem(block, configuration)` |
 | `useBem(block)` | unchanged (after updating the import) |
 
 Generated class names are identical between 1.x and 2.0, so no CSS changes are needed.
