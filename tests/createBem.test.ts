@@ -141,3 +141,27 @@ describe("createBemFactory", () => {
     expect(bemFactory("block")("element")).toBe("block__element");
   });
 });
+
+describe("createBem as 2.1.0 took its arguments", () => {
+  it("takes separators as they are given", () => {
+    expect(
+      createBem("b", {
+        elementSeparator: " ",
+        modifierSeparator: 5 as unknown as string,
+      })("e", "m"),
+    ).toBe("b e b e5m");
+    expect(createBem("b", null as unknown as undefined)("e", "m")).toBe(
+      "b__e b__e--m",
+    );
+  });
+
+  it("writes falsy entries of a modifier array as they are", () => {
+    expect(createBem("b")("e", ["a", "", undefined as unknown as string])).toBe(
+      "b__e b__e--a b__e-- b__e--undefined",
+    );
+  });
+
+  it("reads a third argument as states, which 2.1.0 ignored", () => {
+    expect(createBem("b")("e", "m", "s")).toBe("b__e b__e--m b__e--s");
+  });
+});

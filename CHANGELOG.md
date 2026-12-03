@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-03
+
+The class spelling now comes from the new `use-naming` package, which `use-bem` depends on and shares its version with. `createBem`, `createBemFactory` and `useBem` return the same classes as in 2.1.0 for the same block, element, modifier and separators.
+
+### Added
+- A third `state` argument on the generator, in the same forms as a modifier: `bem('tab', 'solid', { selected: true })`.
+- `selector()` on the generator, for `querySelector`, `closest` and `matches`: `bem.selector('tab')` is `.block__tab`.
+- `createBemNaming(options)`, which configures casing, a namespace and the state form beside the separators once, and returns a `createBem` that writes every name through them.
+- `bemConvention(options)`, the convention itself, for build tools that write the same classes.
+- `useBem` takes a naming from `createBemNaming` as its second argument.
+- `bemNamingTokens(options)` at `use-bem/postcss`, a PostCSS plugin that writes the naming tokens `:--part()`, `:--modifier()` and `:--state()` in compiled CSS as BEM classes. `postcss` is an optional peer dependency.
+- `BemNaming`, `BemOptions` and `BemCasing` types.
+
+### Changed
+- The generator reads a third argument, which 2.1.0 ignored. A call that passed one by accident now gets state classes: `['a', 'b'].map(bem)` hands the index and the array to `bem`, so write `.map((element) => bem(element))`.
+- `BemFunction` is now a function with a `selector` method. Calling it is unchanged; a function of your own typed as `BemFunction`, such as a test double, needs the method too.
+- The build targets ES2019, up from ES2017.
+
 ## [2.1.0] - 2026-10-17
 
 ### Added

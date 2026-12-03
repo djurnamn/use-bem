@@ -2,6 +2,7 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { createBemNaming } from "../src/index";
 import { useBem } from "../src/react";
 
 describe("useBem", () => {
@@ -48,4 +49,41 @@ describe("useBem", () => {
     expect(result.current).not.toBe(firstResult);
     expect(result.current()).toBe("badge");
   });
+});
+
+describe("useBem with a naming", () => {
+  const naming = createBemNaming({
+    namespace: "djui",
+    casing: { block: "pascal" },
+  });
+
+  it("writes the block through the naming", () => {
+    const { result } = renderHook(() => useBem("badge", naming));
+
+    expect(result.current("iconLabel", "large")).toBe(
+      "DjuiBadge__icon-label DjuiBadge__icon-label--large",
+    );
+  });
+
+  it("returns a stable function across re-renders for the same naming", () => {
+    const { result, rerender } = renderHook(() => useBem("badge", naming));
+    const first = result.current;
+
+    rerender();
+
+    expect(result.current).toBe(first);
+  });
+});
+
+describe("useBem as 2.1.0 took its configuration", () => {
+  it.each([null, "x", 5, { createBem: undefined }])(
+    "takes %j as no configuration",
+    (configuration) => {
+      const { result } = renderHook(() =>
+        useBem("b", configuration as unknown as undefined),
+      );
+
+      expect(result.current("e", "m")).toBe("b__e b__e--m");
+    },
+  );
 });
